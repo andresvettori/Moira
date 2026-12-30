@@ -233,13 +233,19 @@ MMU030::translate(u32 addr, u8 fc, bool write, bool *ci, bool rmw)
         // A bus error during the table search sets the B bit of the entry, and
         // the access takes the bus error when it is retried (MC68030UM 9.2.1,
         // 9.4). A frame supplied by the host is passed on.
+        walking = true;
         try {
             physAddr = walk(addr, fc, update, context);
             status = context.status();
         } catch (const BusError &e) {
+            walking = false;
             if (e.custom) throw;
             status = MMUSR_BUS_ERROR | MMUSR_INVALID;
+        } catch (...) {
+            walking = false;
+            throw;
         }
+        walking = false;
         line = atcInsert(addr, fc, physAddr, status, context.ci);
     }
     

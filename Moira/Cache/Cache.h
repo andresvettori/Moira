@@ -159,8 +159,16 @@ public:
     // Indicates whether this cache is part of the emulated CPU (change via setEmulated)
     bool emulated = false;
 
+    // Timing-only mode: tags and hit/miss behaviour as usual, but a hit returns the longword currently in
+    // memory (never stale code or data after DMA or after stores to cached code). For hosts that model
+    // a machine's timing, not its cache hazards.
+    bool timingOnly = false;
+
     // Indicates whether the cache is emulated and enabled in the CACR
     bool active = false;
+
+    // The longword a hit returns: the cached one, or memory's current content in timing-only mode
+    u32 fresh(u32 logical, u8 fc, u32 cached) const;
 
     // Indicates whether the CACR freezes the cache (no new entries are allocated)
     bool frozen = false;

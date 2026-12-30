@@ -72,6 +72,7 @@ class MMU030 {
     mutable bool peeking = false;
 
 public:
+    mutable bool walking = false;   // set while a table walk reads or writes descriptors (the 68030 walks tables as supervisor data)
 
     /// CPU root pointer
     u64 crp = 0;

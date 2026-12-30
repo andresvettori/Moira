@@ -49,6 +49,20 @@ Cache::insert(u32 addr, bool supervisor, u32 value)
     valid[slot(addr)] = true;
 }
 
+u32
+Cache::fresh(u32 logical, u8 fc, u32 cached) const
+{
+    if (!timingOnly) return cached;
+
+    u32 phys = logical;
+    if (moira.mmu.isEnabled()) {
+        auto p = moira.mmu.peek(logical, fc);
+        if (!p) return cached;
+        phys = *p;
+    }
+    try { return moira.read32(phys & moira.getAddrMask() & ~3u); } catch (...) { return cached; }
+}
+
 int
 Cache::validCount(u32 addr) const
 {
@@ -154,7 +168,7 @@ ICache::fill(u32 base, u32 &phys)
         // Cache hit
         //
 
-        latch = { base, data[slot(base)] };
+        latch = { base, fresh(base, moira.getFC(), data[slot(base)]) };
         return false;
     
     } else {
@@ -202,7 +216,9 @@ ICache::fetch(u32 addr, bool &busAccess, u32 &phys)
         busAccess = fill(base, phys);
     }
 
-    return (addr & 2) ? u16(latch.data & 0xFFFF) : u16(latch.data >> 16);
+    u32 word = latch.data;
+    if (timingOnly && !busAccess) word = fresh(base, moira.getFC(), word);   // a latch hit: memory's current content, too
+    return (addr & 2) ? u16(word & 0xFFFF) : u16(word >> 16);
 }
 
 void
@@ -244,7 +260,7 @@ DCache::read(u32 addr, u8 fc, u32 &result)
     // Serve the longword from the cache if possible
     if (hit(addr, supervisor)) {
         
-        result = data[slot(addr)];
+        result = fresh(addr, fc, data[slot(addr)]);
         return true;
     }
 
